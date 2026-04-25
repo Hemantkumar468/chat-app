@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Chat-Room App</title>
+    <style>
+        body { font-family: Arial, sans-serif; }
+        #chat-container { display: none; margin-top: 20px; }
+        #message-display { height: 300px; border: 1px solid #ccc; overflow-y: scroll; padding: 10px; margin-bottom: 10px; }
+        .message { margin-bottom: 8px; padding: 5px; border-radius: 5px; background: #f4f4f4; }
+        .system-msg { font-style: italic; color: #888; text-align: center; background: none; }
+    </style>
+</head>
+<body>
+    <div id="login-container">
+        <h2>Join a Chat Room</h2>
+        <form id="login-form">
+            <input type="text" id="username-input" placeholder="Enter your username" required>
+            <input type="text" id="room-input" placeholder="Enter room ID" required>
+            <button id='start-chatting' type="submit">Start Chatting</button>
+        </form>
+    </div>
+
+    <div id="chat-container">
+        <h3 id="room-header"></h3>
+        <div id="message-display"></div>
+        <form id="message-form">
+            <input type="text" id="message-input" placeholder="Type your message" required>
+            <button type="submit">Send</button>
+        </form>
+    </div>
+
+    <script src="http://localhost:3000/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io.connect('http://localhost:3000');
+
+        const loginForm = document.getElementById('login-form');
+        const messageForm = document.getElementById('message-form');
+        const messageInput = document.getElementById('message-input');
+        const messageDisplay = document.getElementById('message-display');
+        const loginContainer = document.getElementById('login-container');
+        const chatContainer = document.getElementById('chat-container');
+
+        let user = "";
+        let currentRoom = "";
+
+        // 1. Join Room Logic
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            user = document.getElementById('username-input').value;
+            currentRoom = document.getElementById('room-input').value;
+
+            if (user && currentRoom) {
+                socket.emit('join', { username: user, room: currentRoom });
+                
+                document.getElementById('room-header').innerText = `Room: ${currentRoom}`;
+                loginContainer.style.display = 'none';
+                chatContainer.style.display = 'block';
+            }
+        });
+
+        // 2. Send Message Logic
+        messageForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const msg = messageInput.value;
+            if (msg) {
+                socket.emit('sendMessage', { 
+                    room: currentRoom, 
+                    username: user, 
+                    message: msg 
+                });
+                messageInput.value = '';
+            }
+        });
+
+        // 3. Receive Message Logic
+        socket.on('message', (data) => {
+            const div = document.createElement('div');
+            div.classList.add('message');
+
+            if (data.username) {
+                // User message
+                div.innerHTML = `<strong>${data.username}:</strong> ${data.text} <small style="float:right">${data.time || ''}</small>`;
+            } else {
+                // System message (Welcome/Joined)
+                div.classList.add('system-msg');
+                div.innerText = data.text;
+            }
+
+            messageDisplay.appendChild(div);
+            messageDisplay.scrollTop = messageDisplay.scrollHeight;
+        });
+    </script>
+</body>
+</html>
